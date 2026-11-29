@@ -2,14 +2,17 @@
 # Check a built bookimposer.app before it ships: the bundled PDFium sits where the
 # app looks for it (Contents/Resources/resources/pdfium, see bundled_pdfium_dir in
 # app/src-tauri/src/commands.rs), and the app binary and the library are both
-# universal (arm64 and x86_64). `make mac-dmg` runs it after building; CI runs that.
+# universal (arm64 and x86_64). Given a .dmg it mounts the image read-only and checks
+# the app inside, which is exactly what users download. `make mac-dmg` runs it on the
+# built .dmg; CI runs that.
 set -euo pipefail
 
 usage() {
   cat <<USAGE
-Usage: scripts/check-mac-bundle APP
+Usage: scripts/check-mac-bundle APP_OR_DMG
 
-APP is the built .app, e.g. target/universal-apple-darwin/release/bundle/macos/bookimposer.app.
+APP_OR_DMG is a built .app, or the .dmg that ships it, e.g.
+target/universal-apple-darwin/release/bundle/dmg/bookimposer_0.1.0_universal.dmg.
 Exits non-zero, naming the problem, when the bundled PDFium is missing or a binary
 lacks an architecture. Needs macOS (lipo, plutil).
 USAGE
@@ -23,6 +26,14 @@ fail() {
 case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 [[ $# -eq 1 ]] || { usage >&2; exit 2; }
 app="$1"
+if [[ "$app" == *.dmg ]]; then
+  [[ -f "$app" ]] || fail "no disk image at ${app}"
+  command -v hdiutil >/dev/null || fail "hdiutil not found (run this on macOS)"
+  mount="$(mktemp -d)"
+  trap 'hdiutil detach -quiet "$mount" || true; rmdir "$mount" 2>/dev/null || true' EXIT
+  hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount" "$app" || fail "cannot mount ${app}"
+  app="${mount}/bookimposer.app"
+fi
 [[ -d "$app" ]] || fail "no app bundle at ${app}"
 command -v lipo >/dev/null || fail "lipo not found (run this on macOS)"
 command -v plutil >/dev/null || fail "plutil not found (run this on macOS)"

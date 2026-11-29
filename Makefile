@@ -92,7 +92,7 @@ MAC_BUNDLE := target/universal-apple-darwin/release/bundle
 mac-dmg: require-pdfium app-build ## Build the universal macOS .dmg with PDFium bundled (macOS only; needs both Apple Rust targets)
 	cp $(BOOKIMPOSER_PDFIUM_DIR)/libpdfium.dylib app/src-tauri/resources/pdfium/
 	cd app && npx tauri build --target universal-apple-darwin --bundles dmg
-	scripts/check-mac-bundle $(MAC_BUNDLE)/macos/bookimposer.app
+	scripts/check-mac-bundle $(MAC_BUNDLE)/dmg/bookimposer_*_universal.dmg
 	ls $(MAC_BUNDLE)/dmg/*.dmg
 
 tauri-check: ## Compile the Tauri app
